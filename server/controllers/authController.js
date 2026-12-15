@@ -5,6 +5,10 @@ const prisma = require("../utils/prisma");
 const failedLoginAttempts = new Map();
 const MAX_FAILED_LOGIN_ATTEMPTS = 3;
 const INITIAL_LOGIN_LOCKOUT_MS = 30_000;
+const LOGIN_LOCKOUT_ENABLED = !(
+  ["development", "test"].includes(process.env.NODE_ENV) &&
+  process.env.DISABLE_LOGIN_LOCKOUT === "true"
+);
 
 // =====================================================
 // GENERATE JWT TOKEN
@@ -465,9 +469,11 @@ const login = async (req, res) => {
     const normalizedEmail =
       email.trim().toLowerCase();
 
-    let attemptRecord = failedLoginAttempts.get(normalizedEmail);
+    let attemptRecord = LOGIN_LOCKOUT_ENABLED
+      ? failedLoginAttempts.get(normalizedEmail)
+      : null;
 
-    if (!attemptRecord) {
+    if (LOGIN_LOCKOUT_ENABLED && !attemptRecord) {
       attemptRecord = {
         failures: 0,
         lockouts: 0,
@@ -476,7 +482,10 @@ const login = async (req, res) => {
       failedLoginAttempts.set(normalizedEmail, attemptRecord);
     }
 
-    if (attemptRecord.lockedUntil > Date.now()) {
+    if (
+      LOGIN_LOCKOUT_ENABLED &&
+      attemptRecord.lockedUntil > Date.now()
+    ) {
       const retryAfterSeconds = Math.ceil(
         (attemptRecord.lockedUntil - Date.now()) / 1000
       );
@@ -506,6 +515,15 @@ const login = async (req, res) => {
     };
 
     const failedLoginResponse = (status = 401) => {
+      if (!LOGIN_LOCKOUT_ENABLED) {
+        return res.status(status).json({
+          success: false,
+          message: status === 400
+            ? "Password must be at least 8 characters"
+            : "Invalid email or password",
+        });
+      }
+
       const retryAfterSeconds = recordFailedAttempt();
 
       if (retryAfterSeconds > 0) {

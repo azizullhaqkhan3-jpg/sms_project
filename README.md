@@ -482,6 +482,8 @@ According to this mechanism, when a user enters an incorrect password three time
 
 If the user enters an incorrect password three more times after that, the waiting period increases to 60 seconds. The waiting period continues to increase gradually after every additional group of three failed attempts.
 
+For local development, `npm run dev` starts the server with the lockout disabled for testing. To disable it in another local test setup, set `NODE_ENV=development` (or `test`) and `DISABLE_LOGIN_LOCKOUT=true` in the server environment. The lockout remains enabled in production and whenever this opt-out is not explicitly configured.
+
 Example of the Implemented Mechanism:
 
 Number of Failed Password Attempts					Waiting Time
